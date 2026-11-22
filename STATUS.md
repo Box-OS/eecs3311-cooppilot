@@ -1,7 +1,7 @@
 # eecs3311-cooppilot
 Deadline: 2026-11-24 (Stage 2 fixes: CLI, screenshots, videos)
 How to run: `.\mvnw.cmd package -DskipTests`, then `java -jar target\cooppilot-0.1.0.jar` → http://localhost:8080
-  (CLI: `java -jar target\cooppilot-0.1.0.jar --cli --help`; AI settings in application-local.properties, git-ignored)
+  (CLI: `java -jar target\cooppilot-0.1.0.jar --llm claude-cli --input samples\task.txt` runs the whole agent on a task; `--cli --help` lists every command; AI settings in application-local.properties, git-ignored)
 
 ## Left
 - [ ] Push before Nov 24 (code-sync pushes; check GitHub shows the screenshots and the new README CLI section)
