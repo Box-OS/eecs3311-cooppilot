@@ -10,6 +10,7 @@ Requires git, pandoc and wkhtmltopdf. Run from anywhere: python3 docs/stage2/bui
 """
 import os
 import re
+import shutil
 import subprocess
 import sys
 from datetime import date
@@ -17,12 +18,20 @@ from datetime import date
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 PARTS = os.path.join(ROOT, "docs", "stage2", "report")
 REPO_URL = "https://github.com/Box-OS/eecs3311-cooppilot"
+CHROMES = [  # used to print the PDF when wkhtmltopdf isn't installed
+    os.environ.get("CHROME"),
+    r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+    r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "google-chrome", "chromium",
+]
 PERIODS = [
     ("Period 1", "2026-10-20", "2026-10-26"),
     ("Period 2", "2026-10-27", "2026-11-02"),
     ("Period 3", "2026-11-03", "2026-11-09"),
 ]
 CSS = """
+@page { size: Letter; margin: 16mm 14mm; }
 body { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 10.5pt; line-height: 1.45; color: #1d2433; margin: 0 6px; }
 h1 { font-size: 17pt; border-bottom: 2px solid #1d2433; padding-bottom: 3px; margin-top: 26px; page-break-after: avoid; }
 h2 { font-size: 13pt; margin-top: 18px; page-break-after: avoid; }
@@ -95,10 +104,22 @@ def main():
     subprocess.run(["pandoc", "-f", "markdown-tex_math_dollars", tmp_md, "-s", "--toc", "--toc-depth=2", "-c", css_path,
                     "--metadata", "lang=en", "-o", html_out], check=True, cwd=ROOT)
     pdf_out = os.path.join(ROOT, "stage2-report.pdf")
-    subprocess.run(["wkhtmltopdf", "--quiet", "--enable-local-file-access", "--page-size", "Letter",
-                    "--margin-top", "16mm", "--margin-bottom", "16mm", "--margin-left", "14mm",
-                    "--margin-right", "14mm", "--footer-center", "CoopPilot · Stage 2 report · [page]/[topage]",
-                    "--footer-font-size", "8", html_out, pdf_out], check=False, cwd=ROOT)
+    if shutil.which("wkhtmltopdf"):
+        subprocess.run(["wkhtmltopdf", "--quiet", "--enable-local-file-access", "--page-size", "Letter",
+                        "--margin-top", "16mm", "--margin-bottom", "16mm", "--margin-left", "14mm",
+                        "--margin-right", "14mm", "--footer-center", "CoopPilot · Stage 2 report · [page]/[topage]",
+                        "--footer-font-size", "8", html_out, pdf_out], check=False, cwd=ROOT)
+    else:
+        # No wkhtmltopdf (e.g. Windows without admin rights): print with headless Chrome/Edge.
+        # Margins come from the @page rule; there is no page-number footer.
+        browser = next((b for b in CHROMES if b and (os.path.exists(b) or shutil.which(b))), None)
+        if browser is None:
+            print("Neither wkhtmltopdf nor Chrome/Edge found: PDF not rebuilt")
+        else:
+            subprocess.run([browser, "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
+                            "--allow-file-access-from-files", "--print-to-pdf=" + pdf_out,
+                            "file:///" + html_out.replace(os.sep, "/")], check=False, cwd=ROOT,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     print(f"wrote {md_out}\nwrote {pdf_out}\n{len(todos)} TODO markers left")
     for t in todos:
         print("  ", t[:110])

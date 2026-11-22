@@ -11,7 +11,7 @@ An AI agent that tailors one-page LaTeX resumes and cover letters to co-op job p
 ## Prerequisites
 
 - **Java 21** (`java -version`). Maven does **not** need to be installed: the included Maven Wrapper (`./mvnw` on macOS/Linux, `mvnw.cmd` on Windows) downloads it on first use. On macOS: `brew install openjdk@21`.
-- An **Anthropic API key** (console.anthropic.com → API Keys) for the AI features. Without a key the app still runs, using a mock LLM: deterministic features work fully; AI features return a fixed "no key" reply.
+- An **Anthropic API key** (console.anthropic.com → API Keys) for the AI features. Without a key the app still runs, using a mock LLM: deterministic features work fully; AI features return a fixed "no key" reply. With a Claude subscription instead of a key, use `--llm claude-cli` (needs the Claude Code CLI, `claude`, signed in).
 
 ## Install and configure
 
@@ -73,37 +73,110 @@ Open **http://localhost:8080**.
 | `/tracker` | F11 log applications, move them through their statuses |
 | `/dashboard` | F12 goals, today/this week, response rate, streak, last 7 days |
 
-## Run the CLI
+## Run the CLI (standalone agent)
+
+Build the jar once, then run the agent straight from a terminal. No web server starts.
 
 ```
-mvn package -DskipTests
-java -jar target/cooppilot-0.1.0.jar --cli --help
+./mvnw package -DskipTests                      # Windows: .\mvnw.cmd package -DskipTests
+java -jar target/cooppilot-0.1.0.jar --llm claude --input samples/task.txt
 ```
 
-`--cli` runs one command without starting the web server. Add `--json` to any command for machine-readable output.
+That one command runs the **whole agent on the task in `samples/task.txt`**: it imports the resume the task names (F01), analyzes the posting with the LLM (F02), scores the fit (F03), lets the agent plan and tailor a resume with its tools while asking you about missing facts (F04–F07), saves it as `CV_Company_Role` and writes the `.tex` to `exports/` (F10). Add `letter: yes` to the task to also draft a cover letter (F09). The exit code is 0 when a resume was saved.
 
-### Example session (with the safe sample data in `samples/`)
+### Options
+
+| Option | Meaning |
+|---|---|
+| `-i FILE`, `--input FILE` | Run the agent on the task in `FILE`. `-` reads the task from **standard input**. Implies the CLI (no `--cli` needed). |
+| `--llm PROVIDER` | LLM for this run: `claude` (Anthropic Messages API, key from `ANTHROPIC_API_KEY` or `cooppilot.llm.api-key`), `claude-cli` (the Claude Code CLI signed in to a Claude subscription, no key) or `mock` (offline, no AI answers). Default: `cooppilot.llm.provider`. |
+| `--model MODEL` | Model name, e.g. `claude-haiku-4-5` (default). |
+| `--no-questions` | With `--input`: the agent never asks; unknown details are left out. (Questions are also off when the task comes from standard input.) |
+| `--json` | Machine-readable output: one JSON object per command (with `--input`, one object for the whole run). |
+| `--db FILE` | SQLite database file (default `cooppilot.db`). |
+| `--cli COMMAND …` | Run one command for a single feature (list below), or `shell` for an interactive session. |
+| `-h`, `--help` · `-V`, `--version` | Help (also for every command: `--cli fit --help`) and version. |
+
+### Task file format
+
+```
+resume: sample-resume.tex        # optional: imported into the vault first (path relative to the task file)
+company: Northwind Labs          # optional: otherwise taken from the analysis
+role: Software Developer Co-op   # optional
+questions: yes                   # optional: no = the agent never asks
+letter: no                       # optional: yes = also draft a cover letter
+---
+<the job posting text>
+```
+
+Settings go above the `---` line; everything below it is the posting. A file with no `---` line is just the posting (the vault must already have your experience then). Other input methods:
+
+```
+cat posting.txt | java -jar target/cooppilot-0.1.0.jar --llm claude --input -      # posting from standard input
+java -jar target/cooppilot-0.1.0.jar --llm claude --input samples/task.txt --json  # JSON for scripts / tests
+```
+
+### Working example (output abridged, real run with Claude Haiku 4.5)
+
+```
+$ java -jar target/cooppilot-0.1.0.jar --llm claude-cli --input samples/task.txt
+[Resume] imported sample-resume.tex as CV_General; 16 new vault entries
+[Posting] saved (id 7ed394a0-…), analyzing with claude-haiku-4-5…
+[Analysis] Northwind Labs — Software Developer Co-op; 5 must-haves, 12 keywords
+[Fit] 58/100, strategy GENERATE; gaps: REST APIs, Object-oriented programming, Relational databases, CI/CD, GitHub Actions
+[Agent] tailoring (answer its questions below, or press Enter to skip)
+→ find_similar_resume {}
+  ✓ No placeholder-free resume to reuse. Saved resumes: CV_General (id 4cf7e73a-…)
+→ keyword_scan {"resume_id":"4cf7e73a-…"}
+  ✓ coverage 67%
+→ ask_user {"question":"Have you worked with relational databases (e.g., SQL, PostgreSQL, MySQL)? …"}
+? Have you worked with relational databases (e.g., SQL, PostgreSQL, MySQL)? If so, which project or job?
+> 
+→ compose_resume {"base_resume_id":"4cf7e73a-…","skills_first":["Java","SQL","Git","PostgreSQL"], …}
+  ✓ Draft composed from CV_General: 6 blocks.
+→ estimate_page {}
+  ✓ Draft fills 50% of a page (fits).
+→ keyword_scan {}
+  ✓ coverage 75%
+→ save_resume {"family":"backend"}
+  ✓ Saved as CV_NorthwindLabs_SoftwareDeveloper
+
+COMPLETED after 10 steps: CV_NorthwindLabs_SoftwareDeveloper (id cb40f300-…)
+Tokens: 40027 in / 2038 out
+[Export] wrote …/exports/CV_NorthwindLabs_SoftwareDeveloper.tex
+```
+
+The full run is in [docs/stage2/screenshots/cli-f00-task.png](docs/stage2/screenshots/cli-f00-task.png).
+
+### One command per feature
+
+`--cli` runs one command without starting the web server (`--json` works with every one):
 
 ```
 J="java -jar target/cooppilot-0.1.0.jar --cli"
 $J vault import samples/sample-resume.tex --name CV_General      # F01
+$J vault import-backup samples/sample-backup.json                # F01 (JSON backup)
 $J posting add samples/sample-posting.txt --analyze              # F02 (prints the posting id)
 $J fit <postingId>                                               # F03
 $J library                                                       # resume ids
 $J scan <resumeId> <postingId>                                   # F04
 $J tailor <postingId>                                            # F05 + F06 (answer '?' questions)
-$J condense <resumeId> <postingId> --mode RULES                  # F07
+$J condense <resumeId> <postingId> --mode RULES                  # F07 (SMART uses the LLM)
 $J letter <postingId> <resumeId>                                 # F09
 $J export <resumeId>                                             # F10 -> exports/CV_....tex
+$J reuse <postingId> <resumeId>                                  # F10 use as-is
 $J app add --posting <postingId> --resume CV_General             # F11
 $J app status <appId> APPLIED                                    # F11
 $J dashboard                                                     # F12
+$J goals 2 10                                                    # F12
 $J shell                                                         # interactive: revise / undo / redo (F08)
 ```
 
+The shell also reads commands from a file or pipe, one per line (`$J shell < commands.txt`), and keeps undo/redo history between them.
+
 ## Sample data
 
-`samples/sample-resume.tex` (a fictional student's Jake's-template resume) and `samples/sample-posting.txt` (a fictional posting) reproduce every feature without personal data. The local database is `cooppilot.db` and exports go to `exports/`; both are git-ignored. Delete `cooppilot.db` to start fresh.
+`samples/sample-resume.tex` (a fictional student's Jake's-template resume), `samples/sample-posting.txt` (a fictional posting) and `samples/task.txt` (the same posting as a task for `--input`) reproduce every feature without personal data. The local database is `cooppilot.db` and exports go to `exports/`; both are git-ignored. Delete `cooppilot.db` to start fresh.
 
 ## Demonstration videos
 
@@ -122,7 +195,7 @@ src/main/java/ca/yorku/cooppilot/
   tracking/       application states (State), tracker, dashboard (Observer)
   persistence/    Repository<T>, SqliteRepository<T> and repositories
   ui/web/         Spring MVC controllers, SSE agent sessions
-  ui/cli/         picocli commands
+  ui/cli/         picocli commands; TaskFile + TaskRun (--input: the whole agent on one task)
   app/            CoopPilotFacade, configuration, entry point
 docs/stage1/      Stage 1 design report and UMLet diagrams
 docs/stage2/      Stage 2 report sources, UMLet class diagrams, demo script, report build script

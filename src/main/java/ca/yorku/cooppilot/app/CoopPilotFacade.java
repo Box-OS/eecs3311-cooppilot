@@ -477,6 +477,11 @@ public class CoopPilotFacade {
         return vault.search(query, null);
     }
 
+    /** Name of the configured model ("mock" offline), for status lines. */
+    public String llmName() {
+        return llm.modelName();
+    }
+
     public List<Resume> resumes() {
         return resumes.findAll();
     }

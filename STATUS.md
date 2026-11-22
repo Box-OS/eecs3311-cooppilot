@@ -1,12 +1,15 @@
 # eecs3311-cooppilot
+Deadline: 2026-11-24 (Stage 2 fixes: CLI, screenshots, videos)
 How to run: `.\mvnw.cmd package -DskipTests`, then `java -jar target\cooppilot-0.1.0.jar` → http://localhost:8080
   (CLI: `java -jar target\cooppilot-0.1.0.jar --cli --help`; AI settings in application-local.properties, git-ignored)
 
 ## Left
+- [ ] Push before Nov 24 (code-sync pushes; check GitHub shows the screenshots and the new README CLI section)
 - [x] 2026-11-15 Recorded and uploaded both demo videos (GUI and CLI); links in Section 7 and the README, PDF rebuilt
 - [ ] Stage 3: testing (JUnit + KUMA)
 
 ## Done
+- [x] 2026-11-21 Instructor's Stage 2 checklist: standalone CLI agent `--input FILE|-` (+ `--llm`, `--model`, `--db`, `--no-questions`; TaskFile/TaskRun, 5 tests, 121 pass; real run with claude-cli OK); README options table + task format + working example; report gets per-feature original requirement, difference, implementation and GUI+CLI screenshots (docs/stage2/screenshots, fictional data), C24/C25, C07 now ClaudeCliAdapter; PDF rebuilt (Chrome fallback when wkhtmltopdf is missing)
 - [x] 2026-11-14 claude-cli provider (ClaudeCliAdapter): the AI runs through `claude -p` on a Claude subscription, no API
       key; checked F02 analysis (~8 s) and a full F05 tailor run (13 steps, saved) on my real data
 - [x] 2026-11-14 UI touch-up before recording: one shared stylesheet (fragments.html): lit nav tab and brand mark, card
@@ -16,6 +19,8 @@ How to run: `.\mvnw.cmd package -DskipTests`, then `java -jar target\cooppilot-0
 - [x] 2026-11-12 F01 backup import (GUI + CLI `vault import-backup`)
 
 ## Decisions
+- Report screenshots use fictional data only (sample resume/backup + Northwind/Maple postings, DB target/demo-task.db, git-ignored); the scripts that took them live outside the repo. Real data stays out of the repo and the report.
+- `--input` task file = optional `key: value` settings, `---`, then the posting; stdin (`-`) never asks questions.
 - Resume page has Add entry (an entry from another saved resume, undoable): every real resume fits on one page (max 98%),
   so F07 had nothing to condense. One added entry takes the Pinterest resume to 116%; Quick condense brings it to 91%.
 - F06 asking is enforced by code: save_resume refuses until the agent has asked about up to 2 must-haves with no evidence

@@ -57,10 +57,32 @@ import java.util.stream.Collectors;
                 CliCommands.LetterCmd.class, CliCommands.LibraryCmd.class, CliCommands.ReuseCmd.class,
                 CliCommands.ExportCmd.class, CliCommands.AppCmd.class, CliCommands.DashboardCmd.class,
                 CliCommands.GoalsCmd.class, CliCommands.ShellCmd.class})
-public class CliCommands implements Runnable {
+public class CliCommands implements Callable<Integer> {
 
     @Option(names = "--json", scope = CommandLine.ScopeType.INHERIT, description = "print machine-readable JSON")
     boolean json;
+
+    @Option(names = {"-i", "--input"}, paramLabel = "FILE",
+            description = "run the whole agent on the task in FILE ('-' reads standard input): import the resume it names, "
+                    + "analyze the posting, score the fit, tailor and save a resume, export the .tex (see samples/task.txt)")
+    String input;
+
+    @Option(names = "--no-questions", description = "with --input: the agent never asks, it leaves unknown details out")
+    boolean noQuestions;
+
+    // Read before Spring starts (CliRunner.springArgs); declared here so --help lists them.
+    @Option(names = "--llm", paramLabel = "PROVIDER", scope = CommandLine.ScopeType.INHERIT,
+            description = "LLM for this run: claude (Anthropic API, key in ANTHROPIC_API_KEY), claude-cli (Claude Code "
+                    + "signed in, no key) or mock (offline). Default: cooppilot.llm.provider")
+    String llm;
+
+    @Option(names = "--model", paramLabel = "MODEL", scope = CommandLine.ScopeType.INHERIT,
+            description = "model name, e.g. claude-haiku-4-5 (default: cooppilot.llm.model)")
+    String model;
+
+    @Option(names = "--db", paramLabel = "FILE", scope = CommandLine.ScopeType.INHERIT,
+            description = "SQLite database file (default: cooppilot.db)")
+    String db;
 
     final CoopPilotFacade facade;
     final BufferedReader in;
@@ -75,8 +97,16 @@ public class CliCommands implements Runnable {
     }
 
     @Override
-    public void run() {
-        out.println("CoopPilot CLI. Try: cooppilot --cli --help, or --cli shell for an interactive session.");
+    public Integer call() throws IOException {
+        if (input == null) {
+            out.println("CoopPilot CLI. Try: cooppilot --cli --help, --input task.txt to run the agent on a task, "
+                    + "or --cli shell for an interactive session.");
+            return 0;
+        }
+        boolean stdin = input.equals("-");
+        String text = stdin ? in.lines().collect(Collectors.joining("\n")) : Files.readString(Path.of(input));
+        Path base = stdin ? null : Path.of(input).toAbsolutePath().getParent();
+        return new TaskRun(this, TaskFile.parse(text, base), stdin).call();
     }
 
     /** Builds a CommandLine bound to this root, writing to {@code out}. */
@@ -336,47 +366,64 @@ public class CliCommands implements Runnable {
 
         public void run() {
             List<Map<String, Object>> steps = new ArrayList<>();
-            QuestionHandler q = noQuestions || root.json ? QuestionHandler.NONE : question -> {
-                root.out.print("? " + question + "\n> ");
-                root.out.flush();
-                try {
-                    String line = root.in.readLine();
-                    return Optional.ofNullable(line).map(String::trim).filter(s -> !s.isEmpty());
-                } catch (IOException e) {
-                    return Optional.empty();
-                }
-            };
-            AgentEventListener printer = new AgentEventListener() {
-                public void onThinking(String text) {
-                    if (!root.json) { root.out.println("  " + text.replace("\n", "\n  ")); root.out.flush(); }
-                }
-                public void onToolCalled(ToolCall c) {
-                    steps.add(new LinkedHashMap<>(Map.of("tool", c.name(), "args", String.valueOf(c.args()))));
-                    if (!root.json) { root.out.println("→ " + c.name() + " " + c.args()); root.out.flush(); }
-                }
-                public void onToolResult(ToolResult r) {
-                    if (!steps.isEmpty()) steps.get(steps.size() - 1).put("ok", r.ok());
-                    if (!root.json) {
-                        String first = r.forModel().lines().findFirst().orElse("");
-                        root.out.println("  " + (r.ok() ? "✓ " : "✗ ") + first);
-                        root.out.flush();
-                    }
-                }
-                public void onFinished(AgentResult r) {}
-            };
-            AgentResult r = root.facade.tailorResume(postingId, q, printer);
-            Map<String, Object> j = new LinkedHashMap<>();
-            j.put("status", r.status());
-            j.put("steps", r.steps());
-            j.put("toolCalls", steps);
-            j.put("summary", r.summary());
-            j.put("resume", r.resumeSaved() ? r.resumeOpt().map(CliCommands::resumeView).orElse(null) : null);
-            j.put("tokens", Map.of("input", r.inputTokens(), "output", r.outputTokens()));
-            root.print(j, "\n" + r.status() + " after " + r.steps() + " steps"
-                    + (r.resumeSaved()
-                        ? r.resumeOpt().map(x -> ": " + x.getName() + " (id " + x.getId() + ")").orElse("") : " (nothing saved)")
-                    + "\n" + r.summary() + "\nTokens: " + r.inputTokens() + " in / " + r.outputTokens() + " out");
+            AgentResult r = root.facade.tailorResume(postingId, root.questionHandler(noQuestions), root.agentPrinter(steps));
+            Map<String, Object> j = tailorView(r, steps);
+            root.print(j, "\n" + tailorText(r));
         }
+    }
+
+    /** Asks the agent's questions on the terminal, or never (with --no-questions or --json). */
+    QuestionHandler questionHandler(boolean noQuestions) {
+        return noQuestions || json ? QuestionHandler.NONE : question -> {
+            out.print("? " + question + "\n> ");
+            out.flush();
+            try {
+                String line = in.readLine();
+                return Optional.ofNullable(line).map(String::trim).filter(s -> !s.isEmpty());
+            } catch (IOException e) {
+                return Optional.empty();
+            }
+        };
+    }
+
+    /** Observer that prints each agent step (text mode) and records the tool calls into {@code steps}. */
+    AgentEventListener agentPrinter(List<Map<String, Object>> steps) {
+        return new AgentEventListener() {
+            public void onThinking(String text) {
+                if (!json) { out.println("  " + text.replace("\n", "\n  ")); out.flush(); }
+            }
+            public void onToolCalled(ToolCall c) {
+                steps.add(new LinkedHashMap<>(Map.of("tool", c.name(), "args", String.valueOf(c.args()))));
+                if (!json) { out.println("→ " + c.name() + " " + c.args()); out.flush(); }
+            }
+            public void onToolResult(ToolResult r) {
+                if (!steps.isEmpty()) steps.get(steps.size() - 1).put("ok", r.ok());
+                if (!json) {
+                    String first = r.forModel().lines().findFirst().orElse("");
+                    out.println("  " + (r.ok() ? "✓ " : "✗ ") + first);
+                    out.flush();
+                }
+            }
+            public void onFinished(AgentResult r) {}
+        };
+    }
+
+    static Map<String, Object> tailorView(AgentResult r, List<Map<String, Object>> steps) {
+        Map<String, Object> j = new LinkedHashMap<>();
+        j.put("status", r.status());
+        j.put("steps", r.steps());
+        j.put("toolCalls", steps);
+        j.put("summary", r.summary());
+        j.put("resume", r.resumeSaved() ? r.resumeOpt().map(CliCommands::resumeView).orElse(null) : null);
+        j.put("tokens", Map.of("input", r.inputTokens(), "output", r.outputTokens()));
+        return j;
+    }
+
+    static String tailorText(AgentResult r) {
+        return r.status() + " after " + r.steps() + " steps"
+                + (r.resumeSaved()
+                    ? r.resumeOpt().map(x -> ": " + x.getName() + " (id " + x.getId() + ")").orElse("") : " (nothing saved)")
+                + "\n" + r.summary() + "\nTokens: " + r.inputTokens() + " in / " + r.outputTokens() + " out";
     }
 
     // ---------------------------------------------------------------- F08 revision
@@ -632,6 +679,6 @@ public class CliCommands implements Runnable {
 
     /** Arguments without the --cli switch. */
     static String[] withoutCliFlag(String[] args) {
-        return Arrays.stream(args).filter(a -> !a.equals("--cli")).toArray(String[]::new);
+        return Arrays.stream(args).filter(a -> !a.equals("--cli") && !a.startsWith("--cooppilot.")).toArray(String[]::new);
     }
 }

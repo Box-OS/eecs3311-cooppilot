@@ -41,7 +41,7 @@ Each reporting period (Toronto time) has at least five meaningful code commits. 
 
 ## 6.2 Verification performed
 
-* **Automated tests: 108, all passing** (`mvn test`; JUnit 5 + Spring Boot Test + MockMvc; SQLite in memory; the mock LLM replaces Claude):
+* **Automated tests: 121, all passing** (`mvn test`; JUnit 5 + Spring Boot Test + MockMvc; SQLite in memory; the mock LLM replaces Claude):
 
 | Area | Test classes (tests) | What they check |
 |---|---|---|
@@ -51,8 +51,9 @@ Each reporting period (Toronto time) has at least five meaningful code commits. 
 | Agent | `AgentControllerTest` (8), `TailorAgentTest` (1), `AskUserToolTest` (3), `CondenseAndRetryTest` (3) | full tool loop, invalid/unknown tool calls, step limit, LLM failure and retry, chatty model nudged to save, partial draft kept; end-to-end tailoring with invented numbers rejected; ask once and remember |
 | Edits, condense | `RevisionTest` (5), `ResumeDiffTest` (2), `CondenseStrategyTest` (5) | undo/redo without a second LLM call, redo cleared by new edits, what-changed diff, reload of a replaced resume; rule order, jobs kept, smart plan validated, retried and falling back to rules |
 | Tracking | `ApplicationStateTest` (6), `TrackerFlowTest` (4) | legal/illegal transitions, follow-ups, revival, dashboard math, streaks, goal rules, persistence, follow-ups-due list |
-| Interfaces | `CliCommandsTest` (4), `WebPagesTest` (3), `VaultControllerTest` (5), `AgentSessionManagerTest` (2), `CoopPilotApplicationTest` (1) | every CLI feature, JSON output, shell undo; click-through of every page incl. bullet edits, analysis edit, log from resume; vault edit/delete/tag filter/duplicate message; SSE question answered from the browser; friendly errors |
+| Interfaces | `CliCommandsTest` (4), `TaskInputTest` (5: task file and standard input run end to end, settings and errors, startup options), `WebPagesTest` (3), `VaultControllerTest` (5), `AgentSessionManagerTest` (2), `CoopPilotApplicationTest` (1) | every CLI feature, JSON output, shell undo; click-through of every page incl. bullet edits, analysis edit, log from resume; vault edit/delete/tag filter/duplicate message; SSE question answered from the browser; friendly errors |
 
+* **Standalone CLI agent (2026-11-21):** `java -jar target/cooppilot-0.1.0.jar --llm claude-cli --input samples/task.txt` on an empty database imported the sample resume, analyzed the posting with Claude Haiku 4.5 (5 must-haves, 12 keywords), scored the fit (58/100, GENERATE), asked two questions, completed in 10 steps and exported `CV_NorthwindLabs_SoftwareDeveloper.tex` (exit code 0, about 1 minute). An empty vault from standard input stops with an explanation (exit code 1). The same session produced the GUI and CLI screenshots in Section 2.
 * **Packaged application runs:** the built jar was run in CLI mode (import, backup import, library `--json`, log application, dashboard) and in GUI mode with sample data; page screenshots were checked after each GUI change.
 * **Author's machine (Windows 11):** `mvnw.cmd test` passed and the GUI ran at http://localhost:8080.
 * **Real LLM (Claude Haiku 4.5):** first run FAILED after 5 steps because the model stopped to ask a question in chat (fixed, C20); the second run COMPLETED: find similar resume → keyword scan → three vault searches → compose → keyword scan → estimate page → save, producing a one-page `CV_NorthwindLabs_SoftwareDeveloper`. The full walkthroughs of all twelve features, in the GUI and the CLI, were then recorded on real data (Section 7).
@@ -74,9 +75,11 @@ Each reporting period (Toronto time) has at least five meaningful code commits. 
 
 ## 6.4 Remaining limitations
 
-See Section 1: real-model behaviour checked manually only (KUMA evaluation in Stage 3), non-numeric embellishments not blocked deterministically, in-memory undo history, heuristic page estimate, single user, and the one unimplemented Stage 1 item (C07, the second LLM adapter).
+See Section 1: real-model behaviour checked manually only (KUMA evaluation in Stage 3), non-numeric embellishments not blocked deterministically, in-memory undo history, heuristic page estimate, single user, and the one Stage 1 item built differently (C07: the second LLM adapter is the Claude Code CLI, not an OpenAI-compatible API).
 
 # 7. Demonstration index
+
+Screenshots of every feature running in the GUI and the CLI are in Section 2, under each feature.
 
 Each video shows the feature ID and name, how it is invoked and its input, the running application and its output, where AI is involved, and an error or alternative case. Together they show both the GUI and the CLI. Links are unlisted YouTube videos, viewable without an access request.
 

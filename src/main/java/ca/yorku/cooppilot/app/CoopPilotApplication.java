@@ -22,7 +22,7 @@ public class CoopPilotApplication {
             app.setWebApplicationType(WebApplicationType.NONE);
             app.setBannerMode(Banner.Mode.OFF);
             app.setDefaultProperties(Map.of("logging.level.root", "WARN"));
-            ConfigurableApplicationContext ctx = app.run(args);
+            ConfigurableApplicationContext ctx = app.run(CliRunner.springArgs(args));
             System.exit(SpringApplication.exit(ctx));
         }
         app.run(args);
