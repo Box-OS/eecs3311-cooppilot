@@ -11,12 +11,17 @@ import java.util.Map;
 
 /**
  * Entry point. Starts the web GUI by default; with --cli it runs one CLI command (or the interactive
- * shell) without a web server and exits with the command's exit code.
+ * shell) without a web server and exits with the command's exit code. With --eval-session it runs the KUMA
+ * evaluation session ({@link ca.yorku.cooppilot.eval.EvalMain}).
  */
 @SpringBootApplication(scanBasePackages = "ca.yorku.cooppilot")
 public class CoopPilotApplication {
 
     public static void main(String[] args) {
+        if (ca.yorku.cooppilot.eval.EvalMain.isEvalMode(args)) {
+            ca.yorku.cooppilot.eval.EvalMain.main(args); // Stage 3: KUMA evaluation session (JSON lines on stdin/stdout)
+            return;
+        }
         SpringApplication app = new SpringApplication(CoopPilotApplication.class);
         if (CliRunner.isCliMode(args)) {
             app.setWebApplicationType(WebApplicationType.NONE);

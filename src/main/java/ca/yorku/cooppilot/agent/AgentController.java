@@ -50,7 +50,12 @@ public class AgentController {
     AgentResult loop(AgentSession s) {
         int in = 0, out = 0, nudges = 0;
         String lastText = "";
+        long start = clock.millis();
         while (s.stepCount() < maxSteps) {
+            if (timeBudget != null && clock.millis() - start >= timeBudget.toMillis()) {
+                return finish(s, AgentResult.Status.STEP_LIMIT, "Stopped after the " + timeBudget.toSeconds()
+                        + " s time budget." + (lastText.isBlank() ? "" : " Last note: " + lastText), in, out);
+            }
             s.nextStep();
             LlmResponse r;
             try {
@@ -106,6 +111,20 @@ public class AgentController {
     }
 
     private DraftSaver draftSaver;
+    private java.time.Duration timeBudget;
+    private java.time.Clock clock = java.time.Clock.systemUTC();
+
+    /**
+     * Optional wall-clock limit for one run (Stage 3: the KUMA runner waits at most 120 s per Input). When it is used
+     * up the run stops like at the step limit, and the partial draft is kept.
+     */
+    public void setTimeBudget(java.time.Duration budget) {
+        this.timeBudget = budget;
+    }
+
+    void setClock(java.time.Clock clock) {
+        this.clock = clock;
+    }
 
     /** Optional: keeps a partial draft when a run stops early (UC04 5a). */
     public void setDraftSaver(DraftSaver draftSaver) {

@@ -25,3 +25,8 @@ exports/
 
 # The demo recording script: personal, kept on this PC only
 docs/stage2/demo-script.md
+
+# Stage 3 (KUMA): the built JAR copy and local evaluation output; evidence to publish goes in docs/stage3/evidence
+kuma/my-agent.jar
+kuma/results/
+kuma/catalog.json

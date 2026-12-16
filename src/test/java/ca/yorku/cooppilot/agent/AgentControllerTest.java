@@ -176,6 +176,27 @@ class AgentControllerTest {
     }
 
     @Test
+    void stopsWhenTheTimeBudgetIsUsedUp() throws Exception {
+        // Stage 3: each clock read moves 40 s forward; with a 60 s budget the second step never starts.
+        java.util.concurrent.atomic.AtomicLong t = new java.util.concurrent.atomic.AtomicLong();
+        java.time.Clock moving = new java.time.Clock() {
+            public java.time.ZoneId getZone() { return java.time.ZoneOffset.UTC; }
+            public java.time.Clock withZone(java.time.ZoneId z) { return this; }
+            public java.time.Instant instant() { return java.time.Instant.ofEpochSecond(t.getAndAdd(40)); }
+        };
+        MockLlmClient llm = new MockLlmClient()
+                .enqueue(calls(call("1", "echo", "{\"text\":\"a\"}")))
+                .enqueue(calls(call("2", "echo", "{\"text\":\"b\"}")));
+        AgentController c = controller(llm, 15);
+        c.setTimeBudget(java.time.Duration.ofSeconds(60));
+        c.setClock(moving);
+        AgentResult r = c.run(goal, QuestionHandler.NONE, new Recorder());
+        assertEquals(AgentResult.Status.STEP_LIMIT, r.status());
+        assertTrue(r.summary().startsWith("Stopped after the 60 s time budget."), r.summary());
+        assertEquals(1, llm.received().size(), "only the first step ran");
+    }
+
+    @Test
     void stopsAtTheStepLimit() throws Exception {
         MockLlmClient llm = new MockLlmClient();
         for (int i = 0; i < 10; i++) llm.enqueue(calls(call("c" + i, "echo", "{\"text\":\"again\"}")));

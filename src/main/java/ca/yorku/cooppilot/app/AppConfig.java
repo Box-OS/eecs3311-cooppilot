@@ -30,13 +30,16 @@ public class AppConfig {
                                @Value("${cooppilot.llm.model:claude-haiku-4-5}") String model,
                                @Value("${cooppilot.llm.cli.command:claude}") String cliCommand,
                                @Value("${cooppilot.llm.cli.config-dir:}") String cliConfigDir,
-                               @Value("${cooppilot.llm.cli.token-file:}") String cliTokenFile) {
-        return switch (provider.toLowerCase()) {
+                               @Value("${cooppilot.llm.cli.token-file:}") String cliTokenFile,
+                               @Value("${cooppilot.eval.trace:false}") boolean trace) {
+        LLMClient client = switch (provider.toLowerCase()) {
             case "claude" -> new ClaudeAdapter(apiKey, model);
             case "claude-cli" -> new ClaudeCliAdapter(cliCommand, model, cliConfigDir, cliTokenFile);
             case "mock" -> new MockLlmClient();
             default -> throw new IllegalStateException("Unknown cooppilot.llm.provider: " + provider);
         };
+        // Stage 3: in the KUMA evaluation session every model call is also recorded as a trace span (Decorator).
+        return trace ? new ca.yorku.cooppilot.llm.TracingLlmClient(client) : client;
     }
 
     @Bean
@@ -49,8 +52,10 @@ public class AppConfig {
                                            ca.yorku.cooppilot.service.ResumeLibrary library,
                                            ca.yorku.cooppilot.service.ExportService export,
                                            @Value("${cooppilot.agent.max-steps:15}") int maxSteps,
-                                           @Value("${cooppilot.llm.max-tokens:2048}") int maxTokens) {
+                                           @Value("${cooppilot.llm.max-tokens:2048}") int maxTokens,
+                                           @Value("${cooppilot.agent.time-budget-seconds:0}") int timeBudgetSeconds) {
         AgentController agent = new AgentController(llm, tools, prompts, maxSteps, maxTokens);
+        if (timeBudgetSeconds > 0) agent.setTimeBudget(java.time.Duration.ofSeconds(timeBudgetSeconds));
         agent.setDraftSaver((draft, posting) -> {
             String name = export.fileName("CV", posting.getCompany(), posting.getRole()) + "_Draft";
             String id = library.byName(name).map(ca.yorku.cooppilot.domain.Resume::getId).orElse(null);
