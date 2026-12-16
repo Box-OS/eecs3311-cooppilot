@@ -99,6 +99,15 @@ class AssistantToolsTest {
     }
 
     @Test
+    void multiWordVaultQueriesMatchAnyWord() throws Exception {
+        // Stage 3 regression: "SQL database" found nothing although the seed vault has SQL / PostgreSQL work.
+        assertTrue(run("search_vault", "{\"query\":\"SQL\"}").content().startsWith("- ["), "precondition");
+        String r = run("search_vault", "{\"query\":\"SQL database\"}").content();
+        assertTrue(r.startsWith("- ["), r);
+        assertTrue(run("search_vault", "{\"query\":\"or and the\"}").ok(), "only stop words: lists everything");
+    }
+
+    @Test
     void pageEstimateOfTheSeedResume() throws Exception {
         ToolResult r = run("estimate_page", "{\"resume\":\"CV_General\"}");
         assertTrue(r.ok(), r.forModel());

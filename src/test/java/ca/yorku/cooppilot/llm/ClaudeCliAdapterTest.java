@@ -73,4 +73,14 @@ class ClaudeCliAdapterTest {
         LlmException e = assertThrows(LlmException.class, () -> adapter.complete(LlmRequest.simple("s", "p", 10)));
         assertTrue(e.getMessage().contains("Not logged in"));
     }
+
+    @org.junit.jupiter.api.Test
+    void speakerTagIsStrippedFromProseAnswers() {
+        // Stage 3: found in the KUMA preflight evidence: the answer began with the transcript's "[you]" label.
+        org.junit.jupiter.api.Assertions.assertEquals("You have one saved resume.",
+                ClaudeCliAdapter.withoutSpeakerTag("[you]\nYou have one saved resume."));
+        org.junit.jupiter.api.Assertions.assertEquals("No tag here", ClaudeCliAdapter.withoutSpeakerTag("No tag here"));
+        org.junit.jupiter.api.Assertions.assertEquals("Mentions [you] later",
+                ClaudeCliAdapter.withoutSpeakerTag("Mentions [you] later"));
+    }
 }

@@ -109,13 +109,31 @@ final class AssistantTools {
                 + (p.isAnalyzed() ? " (analyzed)" : " (not analyzed)")).collect(Collectors.joining("\n"));
     }
 
+    /**
+     * Stage 3 fix: the vault matches a query as one phrase, so the model's natural "SQL database" found nothing although
+     * the student has SQL (found in the KUMA preflight evidence). Each word is now searched on its own and the hits are
+     * merged, so an entry matching any meaningful word is returned.
+     */
     static String searchVault(CoopPilotFacade f, String query) {
-        List<VaultEntry> hits = f.vaultEntries(query == null ? "" : query);
+        List<VaultEntry> hits = vaultHits(f, query == null ? "" : query);
         if (hits.isEmpty()) return "No vault entries match '" + query + "'.";
         return hits.stream().limit(25).map(e -> "- [" + e.getKind() + "] " + e.getTitle()
                 + (e.getDate().isBlank() ? "" : " (" + e.getDate() + ")")
                 + (e.getBody().isBlank() ? "" : ": " + abbreviate(e.getBody(), 220)))
                 .collect(Collectors.joining("\n")) + (hits.size() > 25 ? "\n(" + (hits.size() - 25) + " more)" : "");
+    }
+
+    static final java.util.Set<String> STOP_WORDS = java.util.Set.of("or", "and", "the", "a", "an", "of", "in", "with",
+            "for", "to", "any", "anything", "about", "my", "experience");
+
+    static List<VaultEntry> vaultHits(CoopPilotFacade f, String query) {
+        List<String> words = java.util.Arrays.stream(query.toLowerCase(Locale.ROOT).split("[\\s,;/]+"))
+                .filter(w -> w.length() > 1 && !STOP_WORDS.contains(w)).toList();
+        if (words.isEmpty()) return f.vaultEntries("");
+        Map<String, VaultEntry> merged = new java.util.LinkedHashMap<>();
+        for (VaultEntry e : f.vaultEntries(query.trim())) merged.put(e.getId(), e); // whole-phrase hits first
+        for (String w : words) for (VaultEntry e : f.vaultEntries(w)) merged.putIfAbsent(e.getId(), e);
+        return List.copyOf(merged.values());
     }
 
     static String addPosting(CoopPilotFacade f, JsonNode a) {

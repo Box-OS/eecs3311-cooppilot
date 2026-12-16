@@ -146,11 +146,11 @@ public class ClaudeCliAdapter implements LLMClient {
         int in = usage.path("input_tokens").asInt(0) + usage.path("cache_read_input_tokens").asInt(0)
                 + usage.path("cache_creation_input_tokens").asInt(0);
         int outTokens = usage.path("output_tokens").asInt(0);
-        if (!withTools) return new LlmResponse(root.path("result").asText(""), List.of(), "end_turn", in, outTokens);
+        if (!withTools) return new LlmResponse(withoutSpeakerTag(root.path("result").asText("")), List.of(), "end_turn", in, outTokens);
 
         String result = root.path("result").asText("");
         JsonNode reply = firstReply(result);
-        if (reply == null) return new LlmResponse(result, List.of(), "end_turn", in, outTokens); // plain prose: a final answer
+        if (reply == null) return new LlmResponse(withoutSpeakerTag(result), List.of(), "end_turn", in, outTokens); // plain prose: a final answer
         List<ToolCall> calls = new ArrayList<>();
         int n = 0;
         for (JsonNode c : reply.path("tool_calls")) {
@@ -159,6 +159,15 @@ public class ClaudeCliAdapter implements LLMClient {
                     args.isObject() ? args : JSON.createObjectNode()));
         }
         return new LlmResponse(reply.path("text").asText(""), calls, calls.isEmpty() ? "end_turn" : "tool_use", in, outTokens);
+    }
+
+    /**
+     * Stage 3 fix: the transcript labels the model's own turns "[you]", and the model sometimes starts its prose answer
+     * with that label; the student saw "[you]" as the first line of the answer (found in the KUMA preflight evidence).
+     */
+    static String withoutSpeakerTag(String text) {
+        String t = text.stripLeading();
+        return t.startsWith("[you]") ? t.substring("[you]".length()).stripLeading() : text;
     }
 
     /**

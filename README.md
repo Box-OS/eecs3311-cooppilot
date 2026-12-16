@@ -174,6 +174,44 @@ $J shell                                                         # interactive: 
 
 The shell also reads commands from a file or pipe, one per line (`$J shell < commands.txt`), and keeps undo/redo history between them.
 
+## Stage 3: testing and KUMA evaluation
+
+Report draft: [docs/stage3/stage3-report.md](docs/stage3/stage3-report.md); screenshots and evidence in `docs/stage3/`.
+
+**Tests** (JUnit 5, 141 tests, JaCoCo coverage report in `target/site/jacoco/index.html`):
+
+```powershell
+.\mvnw.cmd test
+```
+
+**Evaluation entry point.** `java -jar target\cooppilot-0.1.0.jar --eval-session` reads one JSON line per input
+(`{"id","input","otlp"}`) on stdin and writes one JSON line per input (`{"id","output","telemetry_export_ok"}`) on
+stdout, keeping one conversation and one database for the whole session (code: `src/main/java/ca/yorku/cooppilot/eval`).
+Every session starts from the fictional sample resume and vault. The model comes from environment variables:
+`COOPPILOT_LLM_PROVIDER=claude` + `ANTHROPIC_API_KEY`, or `claude-cli` + `CLAUDE_CODE_OAUTH_TOKEN`.
+
+**Local build, preflight and official evaluation** (Docker Desktop running; from the repository root):
+
+```powershell
+.\mvnw.cmd package
+Copy-Item target\cooppilot-0.1.0.jar kuma\my-agent.jar
+cd kuma
+New-Item -ItemType Directory -Path results -Force | Out-Null
+docker build -t cooppilot-eval:stage3 .
+# Preflight: no KUMA credits; uses your model key
+$env:PREFLIGHT_INPUTS = '["Which resumes do I have saved, and how full is the page on each?","Search my vault for anything about SQL or databases.","Based on what you just found, do I have any Docker experience? Do not guess."]'
+docker run --rm -e PREFLIGHT_INPUTS -e ANTHROPIC_API_KEY --mount "type=bind,source=$($PWD.Path)/results,target=/results" cooppilot-eval:stage3 python preflight.py
+# Official: one KUMA Case per run (uses credits); repeat for 10 run IDs
+$kumaSecure = Read-Host 'KUMA API key' -AsSecureString
+$env:KUMA_API_KEY = [System.Net.NetworkCredential]::new('', $kumaSecure).Password
+$env:KUMA_MAX_STEPS = '3'
+docker run --rm -e KUMA_API_KEY -e ANTHROPIC_API_KEY -e KUMA_MAX_STEPS --mount "type=bind,source=$($PWD.Path)/results,target=/results" cooppilot-eval:stage3
+Remove-Item Env:KUMA_API_KEY
+```
+
+The agent profile KUMA generates Cases from is `kuma/requirement.md`. Results land in `kuma/results/` (git-ignored);
+copy the shareable Case and report files to `docs/stage3/evidence/official/`.
+
 ## Sample data
 
 `samples/sample-resume.tex` (a fictional student's Jake's-template resume), `samples/sample-posting.txt` (a fictional posting) and `samples/task.txt` (the same posting as a task for `--input`) reproduce every feature without personal data. The local database is `cooppilot.db` and exports go to `exports/`; both are git-ignored. Delete `cooppilot.db` to start fresh.
