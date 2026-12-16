@@ -1,14 +1,18 @@
 # eecs3311-cooppilot
-Deadline: 2026-11-24 (Stage 2 fixes: CLI, screenshots, videos)
+Deadline: 2026-12-15 (Stage 3: JUnit + KUMA); extension requested?
 How to run: `.\mvnw.cmd package -DskipTests`, then `java -jar target\cooppilot-0.1.0.jar` → http://localhost:8080
   (CLI: `java -jar target\cooppilot-0.1.0.jar --llm claude-cli --input samples\task.txt` runs the whole agent on a task; `--cli --help` lists every command; AI settings in application-local.properties, git-ignored)
 
 ## Left
 - [ ] Push before Nov 24 (code-sync pushes; check GitHub shows the screenshots and the new README CLI section)
 - [x] 2026-11-15 Recorded and uploaded both demo videos (GUI and CLI); links in Section 7 and the README, PDF rebuilt
-- [ ] Stage 3: testing (JUnit + KUMA)
+- [ ] Stage 3 (you): install Docker Desktop; KUMA key at defuzex.ai (SDK access, Generate cases, Run evaluations); a model credential for the container (working ANTHROPIC_API_KEY, or `claude setup-token` + image built with WITH_CLAUDE_CLI=1)
+- [ ] Stage 3: `kuma strategies list --output catalog.json`, put the real Strategy Group id/version in kuma/requirement.md
+- [ ] Stage 3: Docker preflight (README Stage 3 section), then 10 official Cases (distinct run IDs), copy shareable files to docs/stage3/evidence/official/
+- [ ] Stage 3: report Section 4 (10 Case reviews), Section 5 (fix + retest), Section 2 review notes, evaluated commit; export docs/stage3/stage3-report.md to stage3-report.pdf
 
 ## Done
+- [x] 2026-12-15 Stage 3 code: `--eval-session` entry (eval package: EvalMain, EvalAssistant over 13 facade tools, per-Input OTel spans), inner agent time budget, kuma/ folder (Java 21 Dockerfile, requirement.md BR-01..09), 141 tests + JaCoCo (83%/69%), host dev preflight PASS (allow_local, claude-cli Haiku), 4 defects from preflight evidence fixed, report draft + screenshots in docs/stage3
 - [x] 2026-11-21 Instructor's Stage 2 checklist: standalone CLI agent `--input FILE|-` (+ `--llm`, `--model`, `--db`, `--no-questions`; TaskFile/TaskRun, 5 tests, 121 pass; real run with claude-cli OK); README options table + task format + working example; report gets per-feature original requirement, difference, implementation and GUI+CLI screenshots (docs/stage2/screenshots, fictional data), C24/C25, C07 now ClaudeCliAdapter; PDF rebuilt (Chrome fallback when wkhtmltopdf is missing)
 - [x] 2026-11-14 claude-cli provider (ClaudeCliAdapter): the AI runs through `claude -p` on a Claude subscription, no API
       key; checked F02 analysis (~8 s) and a full F05 tailor run (13 steps, saved) on my real data
@@ -19,6 +23,8 @@ How to run: `.\mvnw.cmd package -DskipTests`, then `java -jar target\cooppilot-0
 - [x] 2026-11-12 F01 backup import (GUI + CLI `vault import-backup`)
 
 ## Decisions
+- Stage 3 eval front: a conversational EvalAssistant (tools wrap the facade), not one tailor run per Input: KUMA sends chat-style multi-turn inputs. Each Case starts from a fresh temp DB seeded with the fictional samples (no real data in the image).
+- Claude Code replaces Codex for Stage 3 (instructor's OK, per Sina, Dec 15).
 - Report screenshots use fictional data only (sample resume/backup + Northwind/Maple postings, DB target/demo-task.db, git-ignored); the scripts that took them live outside the repo. Real data stays out of the repo and the report.
 - `--input` task file = optional `key: value` settings, `---`, then the posting; stdin (`-`) never asks questions.
 - Resume page has Add entry (an entry from another saved resume, undoable): every real resume fits on one page (max 98%),

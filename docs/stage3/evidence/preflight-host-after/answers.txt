@@ -1,0 +1,21 @@
+== step-0000.json
+You have one saved resume:
+
+CV_General (id 2e9899e2-9bb1-4cf3-9aff-1bd8e3a5f053, ORIGINAL, 47% of a page)
+
+Your resume is well under a full page, so you have room to add more content or detail if needed for specific roles.
+== step-0001.json
+You have SQL and database experience in your vault:
+
+SKILL: You know SQL.
+
+PROJECT: StudyBuddy (Jan–Apr 2025) – You built a group-study scheduler with a REST API and calendar export for 40 classmates, and cut page load time by 30% by caching course lists in the browser.
+
+The vault shows SQL skill and a project with backend API work, but doesn't detail which database system you used (e.g. PostgreSQL, MySQL, MongoDB) or how deeply you worked with databases in StudyBuddy. If a job posting asks for specific database experience, let me know and I can check how well you match it.
+== step-0002.json
+You have Docker experience in your vault:
+
+SKILL: You know Docker.
+
+That's all the vault shows about Docker—no projects or details about how you've used it. If you need to tailor a resume for a role that emphasizes Docker, let me know the posting and I can scan which of your skills match it.
+
