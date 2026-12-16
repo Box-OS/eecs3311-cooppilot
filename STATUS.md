@@ -6,7 +6,7 @@ How to run: `.\mvnw.cmd package -DskipTests`, then `java -jar target\cooppilot-0
 ## Left
 - [ ] Push before Nov 24 (code-sync pushes; check GitHub shows the screenshots and the new README CLI section)
 - [x] 2026-11-15 Recorded and uploaded both demo videos (GUI and CLI); links in Section 7 and the README, PDF rebuilt
-- [ ] Stage 3 (you): install Docker Desktop; KUMA key at defuzex.ai (SDK access, Generate cases, Run evaluations); a model credential for the container (working ANTHROPIC_API_KEY, or `claude setup-token` + image built with WITH_CLAUDE_CLI=1)
+- [ ] Stage 3 (you): install Docker Desktop; KUMA key at defuzex.ai (SDK access, Generate cases, Run evaluations); a Claude token from `claude setup-token` (chosen Dec 15; the image installs the CLI and defaults to claude-cli)
 - [ ] Stage 3: `kuma strategies list --output catalog.json`, put the real Strategy Group id/version in kuma/requirement.md
 - [ ] Stage 3: Docker preflight (README Stage 3 section), then 10 official Cases (distinct run IDs), copy shareable files to docs/stage3/evidence/official/
 - [ ] Stage 3: report Section 4 (10 Case reviews), Section 5 (fix + retest), Section 2 review notes, evaluated commit; export docs/stage3/stage3-report.md to stage3-report.pdf

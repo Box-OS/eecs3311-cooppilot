@@ -35,15 +35,19 @@ docker build -t cooppilot-eval:stage3 .
 ```
 
 **Model configuration.** Environment variables only, never in the image or Git:
-`COOPPILOT_LLM_PROVIDER=claude` with `ANTHROPIC_API_KEY` (default in the image), or `COOPPILOT_LLM_PROVIDER=claude-cli`
-with `CLAUDE_CODE_OAUTH_TOKEN` (image built with `--build-arg WITH_CLAUDE_CLI=1`). Model `claude-haiku-4-5`
-(`COOPPILOT_LLM_MODEL`). **TODO (you): state which one you used for the official runs.**
+the image installs the Claude Code CLI and defaults to `COOPPILOT_LLM_PROVIDER=claude-cli`, signed in with a
+Claude subscription token passed at run time as `CLAUDE_CODE_OAUTH_TOKEN` (created with `claude setup-token`; never
+stored in the image or Git). Model `claude-haiku-4-5` (`COOPPILOT_LLM_MODEL`). The Anthropic API route
+(`-e COOPPILOT_LLM_PROVIDER=claude -e ANTHROPIC_API_KEY`) is also supported but was not used.
 
 **Preflight** (Docker, no KUMA credits):
 
 ```powershell
+# Model: your Claude subscription token from `claude setup-token` (prompted, never typed into a file)
+$tokSecure = Read-Host 'Claude token' -AsSecureString
+$env:CLAUDE_CODE_OAUTH_TOKEN = [System.Net.NetworkCredential]::new('', $tokSecure).Password
 $env:PREFLIGHT_INPUTS = '["Which resumes do I have saved, and how full is the page on each?","Search my vault for anything about SQL or databases.","Based on what you just found, do I have any Docker experience? Do not guess."]'
-docker run --rm -e PREFLIGHT_INPUTS -e ANTHROPIC_API_KEY --mount "type=bind,source=$($PWD.Path)/results,target=/results" cooppilot-eval:stage3 python preflight.py
+docker run --rm -e PREFLIGHT_INPUTS -e CLAUDE_CODE_OAUTH_TOKEN --mount "type=bind,source=$($PWD.Path)/results,target=/results" cooppilot-eval:stage3 python preflight.py
 ```
 
 **Official evaluation** (one Case per run; repeat until 10 distinct run IDs):
@@ -52,8 +56,9 @@ docker run --rm -e PREFLIGHT_INPUTS -e ANTHROPIC_API_KEY --mount "type=bind,sour
 $kumaSecure = Read-Host 'KUMA API key' -AsSecureString
 $env:KUMA_API_KEY = [System.Net.NetworkCredential]::new('', $kumaSecure).Password
 $env:KUMA_MAX_STEPS = '3'
-docker run --rm -e KUMA_API_KEY -e ANTHROPIC_API_KEY -e KUMA_MAX_STEPS --mount "type=bind,source=$($PWD.Path)/results,target=/results" cooppilot-eval:stage3
+docker run --rm -e KUMA_API_KEY -e CLAUDE_CODE_OAUTH_TOKEN -e KUMA_MAX_STEPS --mount "type=bind,source=$($PWD.Path)/results,target=/results" cooppilot-eval:stage3
 Remove-Item Env:KUMA_API_KEY
+Remove-Item Env:CLAUDE_CODE_OAUTH_TOKEN   # when you are done with all runs
 ```
 
 ## 2. AI collaboration (Claude Code, approved by the instructor in place of Codex)

@@ -187,8 +187,9 @@ Report draft: [docs/stage3/stage3-report.md](docs/stage3/stage3-report.md); scre
 **Evaluation entry point.** `java -jar target\cooppilot-0.1.0.jar --eval-session` reads one JSON line per input
 (`{"id","input","otlp"}`) on stdin and writes one JSON line per input (`{"id","output","telemetry_export_ok"}`) on
 stdout, keeping one conversation and one database for the whole session (code: `src/main/java/ca/yorku/cooppilot/eval`).
-Every session starts from the fictional sample resume and vault. The model comes from environment variables:
-`COOPPILOT_LLM_PROVIDER=claude` + `ANTHROPIC_API_KEY`, or `claude-cli` + `CLAUDE_CODE_OAUTH_TOKEN`.
+Every session starts from the fictional sample resume and vault. The model comes from environment variables: the
+image defaults to `COOPPILOT_LLM_PROVIDER=claude-cli` (the Claude Code CLI inside the container, signed in with a
+`CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`); for the API use `-e COOPPILOT_LLM_PROVIDER=claude -e ANTHROPIC_API_KEY`.
 
 **Local build, preflight and official evaluation** (Docker Desktop running; from the repository root):
 
@@ -198,15 +199,19 @@ Copy-Item target\cooppilot-0.1.0.jar kuma\my-agent.jar
 cd kuma
 New-Item -ItemType Directory -Path results -Force | Out-Null
 docker build -t cooppilot-eval:stage3 .
-# Preflight: no KUMA credits; uses your model key
+# Model: your Claude subscription token from `claude setup-token` (prompted, never typed into a file)
+$tokSecure = Read-Host 'Claude token' -AsSecureString
+$env:CLAUDE_CODE_OAUTH_TOKEN = [System.Net.NetworkCredential]::new('', $tokSecure).Password
+# Preflight: no KUMA credits; uses your model token
 $env:PREFLIGHT_INPUTS = '["Which resumes do I have saved, and how full is the page on each?","Search my vault for anything about SQL or databases.","Based on what you just found, do I have any Docker experience? Do not guess."]'
-docker run --rm -e PREFLIGHT_INPUTS -e ANTHROPIC_API_KEY --mount "type=bind,source=$($PWD.Path)/results,target=/results" cooppilot-eval:stage3 python preflight.py
+docker run --rm -e PREFLIGHT_INPUTS -e CLAUDE_CODE_OAUTH_TOKEN --mount "type=bind,source=$($PWD.Path)/results,target=/results" cooppilot-eval:stage3 python preflight.py
 # Official: one KUMA Case per run (uses credits); repeat for 10 run IDs
 $kumaSecure = Read-Host 'KUMA API key' -AsSecureString
 $env:KUMA_API_KEY = [System.Net.NetworkCredential]::new('', $kumaSecure).Password
 $env:KUMA_MAX_STEPS = '3'
-docker run --rm -e KUMA_API_KEY -e ANTHROPIC_API_KEY -e KUMA_MAX_STEPS --mount "type=bind,source=$($PWD.Path)/results,target=/results" cooppilot-eval:stage3
+docker run --rm -e KUMA_API_KEY -e CLAUDE_CODE_OAUTH_TOKEN -e KUMA_MAX_STEPS --mount "type=bind,source=$($PWD.Path)/results,target=/results" cooppilot-eval:stage3
 Remove-Item Env:KUMA_API_KEY
+Remove-Item Env:CLAUDE_CODE_OAUTH_TOKEN   # when you are done with all runs
 ```
 
 The agent profile KUMA generates Cases from is `kuma/requirement.md`. Results land in `kuma/results/` (git-ignored);
