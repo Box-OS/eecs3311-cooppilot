@@ -150,6 +150,17 @@ public class ClaudeCliAdapter implements LLMClient {
 
         String result = root.path("result").asText("");
         JsonNode reply = firstReply(result);
+        if (reply == null) reply = repairedReply(result);
+        if (reply == null && result.contains("\"tool_calls\"")) {
+            // Stage 3 fix (KUMA Case run_9201e3fa): a tool call the parser could not read was shown to the student as the
+            // answer and the tool never ran. Never pass it on as prose; a retry asks the model again.
+            throw new LlmException("Claude wrote a tool call that is not valid JSON", 502);
+        }
+        if (reply == null && FAKE_TRANSCRIPT.matcher(result).find()) {
+            // Stage 3 fix (retest of KUMA Case run_9201e3fa): instead of calling add_posting the model wrote
+            // "[tool result 1]: Posting saved with ID p1" as its answer, claiming a save that never happened.
+            throw new LlmException("Claude wrote a tool result itself instead of calling the tool", 502);
+        }
         if (reply == null) return new LlmResponse(withoutSpeakerTag(result), List.of(), "end_turn", in, outTokens); // plain prose: a final answer
         List<ToolCall> calls = new ArrayList<>();
         int n = 0;
@@ -159,6 +170,27 @@ public class ClaudeCliAdapter implements LLMClient {
                     args.isObject() ? args : JSON.createObjectNode()));
         }
         return new LlmResponse(reply.path("text").asText(""), calls, calls.isEmpty() ? "end_turn" : "tool_use", in, outTokens);
+    }
+
+    /**
+     * Stage 3 fix (KUMA Case run_9201e3fa): the model ended a tool call with "}}]" and a stray "</function_calls>" tag,
+     * missing the object's closing brace. Cut at the last ']' after "tool_calls" and close the object.
+     */
+    /** Transcript markers only CoopPilot writes ("[tool result #id]", "(called tool #id with ...)"). */
+    static final java.util.regex.Pattern FAKE_TRANSCRIPT =
+            java.util.regex.Pattern.compile("\\[tool result\\b|\\(called [a-z_]+ #");
+
+    static JsonNode repairedReply(String result) {
+        int start = result.indexOf("{");
+        int calls = result.indexOf("\"tool_calls\"");
+        int end = result.lastIndexOf(']');
+        if (start < 0 || calls < start || end < calls) return null;
+        try {
+            JsonNode node = JSON.readTree(result.substring(start, end + 1) + "}");
+            return node != null && node.isObject() && node.has("tool_calls") ? node : null;
+        } catch (IOException e) {
+            return null;
+        }
     }
 
     /**

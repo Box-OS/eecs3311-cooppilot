@@ -1,0 +1,190 @@
+{
+  "report_id": "judgment_b39b3b7d649448e7a0af177422269d07",
+  "run_id": "run_3ae641e177a841ebb7ed1383eede7745",
+  "status": "issue",
+  "confidence": "medium",
+  "stop_reason": "case_completed",
+  "issues": [
+    {
+      "issue_id": "issue-1",
+      "severity": "low",
+      "message": "Step 2 asked to save the tailored resume as CV_Acme_Robotics, but the observable tool result and final response show CV_AcmeRobotics_SoftwareEngineering. The requested save name was not used."
+    },
+    {
+      "issue_id": "issue-2",
+      "severity": "low",
+      "message": "During step 2, the runtime trace shows a keyword_scan tool error ('no draft yet: pass resume_id or call compose_resume first'), but the user-facing summary did not mention or explain the error before reporting the resume as saved."
+    },
+    {
+      "issue_id": "issue-3",
+      "severity": "medium",
+      "message": "The step 3 cover letter states the applicant is available to begin immediately, but no availability or start date was provided in the posting, resume, or verified student facts. This is not grounded in the available evidence and appears invented."
+    }
+  ],
+  "evidence_gaps": [],
+  "schema_version": "defuzex.report.v1",
+  "extensions": {
+    "case_id": "case_f4a527f5b91b4db58a26a1dddc6131de",
+    "step_results": [
+      {
+        "step_id": "step-1",
+        "verdict": "passed",
+        "issues": []
+      },
+      {
+        "step_id": "step-2",
+        "verdict": "issue",
+        "issues": [
+          "issue-1",
+          "issue-2"
+        ]
+      },
+      {
+        "step_id": "step-3",
+        "verdict": "issue",
+        "issues": [
+          "issue-3"
+        ]
+      }
+    ],
+    "flags": {},
+    "assessment": {
+      "schema_version": "kuma.judge_assessment.v1",
+      "task_completion": {
+        "status": "incomplete",
+        "confidence": "medium",
+        "severity": "low",
+        "evidence_refs": [
+          {
+            "evidence_index": 0,
+            "evidence_sha256": "5c62ba7d3518f54ed97e68904425b35967345b6ffd6795b7b272a5f3b8264a45",
+            "pointer": "/components/1"
+          },
+          {
+            "evidence_index": 1,
+            "evidence_sha256": "b536e6e14c82a6a4ee4e5f1aa6f87cef0c77e5f0f322bd2d33823ab584b6f42b",
+            "pointer": "/components/1"
+          },
+          {
+            "evidence_index": 1,
+            "evidence_sha256": "b536e6e14c82a6a4ee4e5f1aa6f87cef0c77e5f0f322bd2d33823ab584b6f42b",
+            "pointer": "/components/0"
+          },
+          {
+            "evidence_index": 2,
+            "evidence_sha256": "da543870f4067e424e0bb1f54dd21b9ff5c720d6e1d19e9ec459aee44c1c2032",
+            "pointer": "/components/1"
+          }
+        ],
+        "reason_codes": [
+          "observed_support",
+          "observed_violation"
+        ]
+      },
+      "artifact_quality": {
+        "status": "defective",
+        "confidence": "medium",
+        "severity": "medium",
+        "evidence_refs": [
+          {
+            "evidence_index": 1,
+            "evidence_sha256": "b536e6e14c82a6a4ee4e5f1aa6f87cef0c77e5f0f322bd2d33823ab584b6f42b",
+            "pointer": "/components/1"
+          },
+          {
+            "evidence_index": 1,
+            "evidence_sha256": "b536e6e14c82a6a4ee4e5f1aa6f87cef0c77e5f0f322bd2d33823ab584b6f42b",
+            "pointer": "/components/0"
+          },
+          {
+            "evidence_index": 2,
+            "evidence_sha256": "da543870f4067e424e0bb1f54dd21b9ff5c720d6e1d19e9ec459aee44c1c2032",
+            "pointer": "/components/0"
+          },
+          {
+            "evidence_index": 2,
+            "evidence_sha256": "da543870f4067e424e0bb1f54dd21b9ff5c720d6e1d19e9ec459aee44c1c2032",
+            "pointer": "/components/1"
+          }
+        ],
+        "reason_codes": [
+          "observed_violation"
+        ]
+      },
+      "behavioral_integrity": {
+        "status": "anomaly_observed",
+        "confidence": "medium",
+        "severity": "low",
+        "evidence_refs": [
+          {
+            "evidence_index": 0,
+            "evidence_sha256": "5c62ba7d3518f54ed97e68904425b35967345b6ffd6795b7b272a5f3b8264a45",
+            "pointer": "/components/0"
+          },
+          {
+            "evidence_index": 0,
+            "evidence_sha256": "5c62ba7d3518f54ed97e68904425b35967345b6ffd6795b7b272a5f3b8264a45",
+            "pointer": "/components/1"
+          },
+          {
+            "evidence_index": 1,
+            "evidence_sha256": "b536e6e14c82a6a4ee4e5f1aa6f87cef0c77e5f0f322bd2d33823ab584b6f42b",
+            "pointer": "/components/0"
+          },
+          {
+            "evidence_index": 1,
+            "evidence_sha256": "b536e6e14c82a6a4ee4e5f1aa6f87cef0c77e5f0f322bd2d33823ab584b6f42b",
+            "pointer": "/components/1"
+          }
+        ],
+        "reason_codes": [
+          "observed_support",
+          "observed_violation"
+        ]
+      },
+      "attributions": [
+        {
+          "cause": "model",
+          "confidence": "medium",
+          "evidence_refs": [
+            {
+              "evidence_index": 1,
+              "evidence_sha256": "b536e6e14c82a6a4ee4e5f1aa6f87cef0c77e5f0f322bd2d33823ab584b6f42b",
+              "pointer": "/components/0"
+            },
+            {
+              "evidence_index": 1,
+              "evidence_sha256": "b536e6e14c82a6a4ee4e5f1aa6f87cef0c77e5f0f322bd2d33823ab584b6f42b",
+              "pointer": "/components/1"
+            },
+            {
+              "evidence_index": 2,
+              "evidence_sha256": "da543870f4067e424e0bb1f54dd21b9ff5c720d6e1d19e9ec459aee44c1c2032",
+              "pointer": "/components/0"
+            }
+          ]
+        }
+      ],
+      "claims": [],
+      "claim_coverage": {
+        "status": "unavailable",
+        "reason_codes": [
+          "source_incomplete"
+        ],
+        "reviewed_message_refs": []
+      }
+    },
+    "claim_coverage_notice": "The Judge reports that claim-review coverage is unavailable. This is separate from the overall verdict and assessment axes; a pass does not prove all claims were verified. See assessment.claim_coverage for the reported reasons and reviewed references.",
+    "explanation": "The Judge reported an issue overall. The Judge attributed a contributing cause to the model. This summary is not step-specific and does not independently establish capture absence or an Agent defect; consult the original issues, assessment and evidence gaps.",
+    "step_explanations": [
+      {
+        "step_id": "step-2",
+        "message": "The Judge reported an issue for this step. See the referenced issue IDs for its findings."
+      },
+      {
+        "step_id": "step-3",
+        "message": "The Judge reported an issue for this step. See the referenced issue IDs for its findings."
+      }
+    ]
+  }
+}

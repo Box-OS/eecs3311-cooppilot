@@ -3,8 +3,8 @@
 $env:Path += ";C:\Program Files\Docker\Docker\resources\bin"
 Set-Location $PSScriptRoot
 New-Item -ItemType Directory -Path results -Force | Out-Null
-$kumaSecure = Read-Host 'KUMA API key' -AsSecureString
-$env:KUMA_API_KEY = [System.Net.NetworkCredential]::new('', $kumaSecure).Password
+. (Join-Path $PSScriptRoot 'secrets.ps1')
+Use-Secret 'KUMA_API_KEY' 'KUMA API key'
 try {
     $mount = "type=bind,source=$($PWD.Path)/results,target=/results"
     cmd /c "docker run --rm -e KUMA_API_KEY --mount `"$mount`" cooppilot-eval:stage3 kuma strategies list --output /results/catalog.json 2>&1"

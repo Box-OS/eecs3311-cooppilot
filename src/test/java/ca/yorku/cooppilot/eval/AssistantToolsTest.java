@@ -74,7 +74,13 @@ class AssistantToolsTest {
         String id = facade.postings().get(0).getId();
 
         ToolResult fit = run("analyze_fit", "{\"posting_id\":\"" + id + "\"}");
-        assertTrue(fit.content().startsWith("Fit "), fit.forModel());
+        assertTrue(fit.content().startsWith("Vault fit "), fit.forModel());
+        assertTrue(fit.content().contains("Must-haves among the gaps: "), fit.content());
+        // Stage 3 regression (KUMA run_8a775e51): the seed CV_General has placeholders, so it is not compared,
+        // and the output must say it exists and why, not just "No saved resume to compare".
+        if (facade.resumes().stream().allMatch(r -> r.hasPlaceholders())) {
+            assertTrue(fit.content().contains("CV_General still has estimate placeholders"), fit.content());
+        }
 
         ToolResult kw = run("scan_keywords", "{\"resume\":\"cv_general\",\"posting_id\":\"" + id + "\"}");
         assertTrue(kw.content().startsWith("Coverage "), "resume found by name, case-insensitively: " + kw.forModel());

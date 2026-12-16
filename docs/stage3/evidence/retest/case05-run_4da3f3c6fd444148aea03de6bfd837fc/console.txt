@@ -1,0 +1,11 @@
+﻿CoopPilot eval session: model claude-haiku-4-5, work dir /tmp/cooppilot-eval9929868948977497504
+Trace spans/models/tools: 5 3 1
+Trace reasons: ['trace_attribute_not_allowlisted']
+Redacted or partial Evidence is not complete capture.
+Trace spans/models/tools: 17 10 6
+Trace reasons: ['trace_attribute_not_allowlisted', 'trace_model_content_not_recorded']
+Redacted or partial Evidence is not complete capture.
+Trace spans/models/tools: 5 3 1
+Trace reasons: ['trace_attribute_not_allowlisted']
+Redacted or partial Evidence is not complete capture.
+Preflight: execution PASS; 3 Inputs in one Java session

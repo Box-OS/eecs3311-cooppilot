@@ -20,6 +20,15 @@ public class CoverLetterTask extends LlmTask<String> {
     static final int MIN_WORDS = 180;
     static final int MAX_WORDS = 450;
 
+    /**
+     * Stage 3 fix (KUMA Case run_3ae641e1): with no term in the posting the model wrote "available to begin
+     * immediately", a fact nobody gave. Such claims are now a validation problem, so the task retries.
+     */
+    static final java.util.regex.Pattern AVAILABILITY = java.util.regex.Pattern.compile(
+            "(?i)\\b(available\\b[^.]{0,30}\\b(immediately|right away|as soon as possible|any ?time|to (start|begin))"
+                    + "|(start|begin)(ning)?\\s+(work\\s+)?(immediately|right away|as soon as possible)"
+                    + "|start(ing)? date)");
+
     private final Posting posting;
     private final Resume resume;
     private final String letterFacts;
@@ -45,7 +54,7 @@ public class CoverLetterTask extends LlmTask<String> {
                 - Use only facts from the RESUME and STUDENT FACTS. Never invent numbers, tools or experiences.
                 - Connect 2-3 concrete experiences to the posting's needs; show soft skills through what was done.
                 - If the posting names a term or length (e.g. Winter 2027, 4 or 8 months), state availability
-                  for exactly that term.
+                  for exactly that term. If it names none, say nothing about availability or a start date.
 
                 COMPANY: %s
                 ROLE: %s
@@ -89,6 +98,9 @@ public class CoverLetterTask extends LlmTask<String> {
         List<String> invented = FactGuard.inventedNumbers(letter.replace(posting.getTerm(), ""),
                 ResumeText.all(resume) + " " + letterFacts + " " + posting.getRawText());
         if (!invented.isEmpty()) problems.add("invents numbers " + invented);
+        if (posting.getTerm().isBlank() && AVAILABILITY.matcher(letter).find()) {
+            problems.add("states availability or a start date, but the posting gives no term and the student gave none");
+        }
         return problems;
     }
 

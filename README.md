@@ -178,7 +178,7 @@ The shell also reads commands from a file or pipe, one per line (`$J shell < com
 
 Report draft: [docs/stage3/stage3-report.md](docs/stage3/stage3-report.md); screenshots and evidence in `docs/stage3/`.
 
-**Tests** (JUnit 5, 141 tests, JaCoCo coverage report in `target/site/jacoco/index.html`):
+**Tests** (JUnit 5, 148 tests, JaCoCo coverage report in `target/site/jacoco/index.html`):
 
 ```powershell
 .\mvnw.cmd test
@@ -213,6 +213,16 @@ docker run --rm -e KUMA_API_KEY -e CLAUDE_CODE_OAUTH_TOKEN -e KUMA_MAX_STEPS --m
 Remove-Item Env:KUMA_API_KEY
 Remove-Item Env:CLAUDE_CODE_OAUTH_TOKEN   # when you are done with all runs
 ```
+
+**On Windows, use the helper scripts in `kuma/`** (they ask for the KUMA key and the Claude token once and keep them
+encrypted with DPAPI in `%USERPROFILE%\.cooppilot-kuma`; `forget-keys.ps1` deletes them):
+`preflight.ps1` (local check), `strategies.ps1` (Strategy Group catalog), `run-cases.ps1 -Count 10` (official Cases)
+and `retest.ps1` (replays failing Cases locally). `run-cases.ps1` keeps `/results` in a Docker volume and copies it to
+`kuma/results/` after each Case, because KUMA's request ledger refuses a Windows folder mounted into Docker
+("The request record could not be saved").
+
+Report: [stage3-report.pdf](stage3-report.pdf) (rebuild with `python docs/stage3/build_report.py`); evidence for the
+ten official Cases in `docs/stage3/evidence/official/`.
 
 The agent profile KUMA generates Cases from is `kuma/requirement.md`. Results land in `kuma/results/` (git-ignored);
 copy the shareable Case and report files to `docs/stage3/evidence/official/`.

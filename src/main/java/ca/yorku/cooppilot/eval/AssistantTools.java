@@ -151,13 +151,33 @@ final class AssistantTools {
                 + "\nDocuments: " + String.join(", ", an.documentsRequired());
     }
 
+    /**
+     * Stage 3 fix (KUMA Case run_8a775e51): the old output said only "No saved resume to compare" when every saved
+     * resume had [N=...] placeholders, and the model told the student no general resume existed (one did) and that
+     * they had "all the must-haves" while two were gaps. The output now names the excluded resumes and why, which of
+     * the gaps are must-haves, and that a specific resume is checked with scan_keywords.
+     */
     static String fit(CoopPilotFacade f, String postingId) {
         FitReport r = f.analyzeFit(postingId);
-        return "Fit " + r.score() + "/100, strategy " + r.strategy()
-                + "\nMatched: " + String.join(", ", r.matched())
-                + "\nGaps: " + (r.gaps().isEmpty() ? "none" : String.join(", ", r.gaps()))
-                + r.closestResume().map(m -> "\nClosest saved resume: " + m.resume().getName() + " (" + m.matchPercent() + "% match)")
-                        .orElse("\nNo saved resume to compare.");
+        var analysis = f.posting(postingId).getAnalysis().orElseThrow();
+        java.util.Set<String> must = analysis.keywords().stream().filter(Keyword::mustHave)
+                .map(k -> k.term().toLowerCase(Locale.ROOT)).collect(Collectors.toSet());
+        List<String> mustGaps = r.gaps().stream().filter(g -> must.contains(g.toLowerCase(Locale.ROOT))).toList();
+        String closest = r.closestResume()
+                .map(m -> "\nClosest saved resume: " + m.resume().getName() + " (" + m.matchPercent() + "% match)")
+                .orElseGet(() -> {
+                    List<String> withPlaceholders = f.resumes().stream().filter(Resume::hasPlaceholders)
+                            .map(Resume::getName).toList();
+                    return withPlaceholders.isEmpty() ? "\nNo saved resumes exist yet."
+                            : "\nNo resume was compared: " + String.join(", ", withPlaceholders) + " still has estimate "
+                            + "placeholders such as [X=30%], and resumes with placeholders are never reused as they are (it does exist; "
+                            + "use scan_keywords to check it against this posting).";
+                });
+        return "Vault fit " + r.score() + "/100 (how many of the posting's skills the vault backs), strategy " + r.strategy()
+                + "\nMatched in the vault: " + (r.matched().isEmpty() ? "none" : String.join(", ", r.matched()))
+                + "\nGaps (no evidence in the vault): " + (r.gaps().isEmpty() ? "none" : String.join(", ", r.gaps()))
+                + "\nMust-haves among the gaps: " + (mustGaps.isEmpty() ? "none" : String.join(", ", mustGaps))
+                + closest;
     }
 
     static String keywords(CoopPilotFacade f, String resumeId, String postingId) {
@@ -187,7 +207,10 @@ final class AssistantTools {
         String out = "Tailoring " + r.status() + " after " + r.steps() + " agent steps."
                 + "\nSummary: " + r.summary();
         if (r.resumeSaved() && r.resume() != null) {
-            out += "\nSaved as " + r.resume().getName() + " (id " + r.resume().getId() + "), "
+            // Stage 3 fix (KUMA Case run_3ae641e1): the student asked for "CV_Acme_Robotics" and was not told the
+            // resume got CoopPilot's automatic name instead.
+            out += "\nSaved as " + r.resume().getName() + " (id " + r.resume().getId() + "; CoopPilot names tailored "
+                    + "resumes CV_Company_Role automatically, so tell the student this name if they asked for another), "
                     + Math.round(f.pageEstimate(r.resume().getId()) * 100) + "% of a page"
                     + (r.resume().hasPlaceholders() ? "; it has [N=...] placeholders the student must check" : "");
         } else {
